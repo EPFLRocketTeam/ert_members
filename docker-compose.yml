@@ -1,0 +1,92 @@
+# ERT member registry: Grist (the registry) behind a Slack login, plus the sync
+# service that turns the registry into access (GitHub first, then Google,
+# Wiki.js and Slack channels).
+#
+#   internet ──HTTPS──► Dokploy/Traefik ──► auth (oauth2-proxy, "Sign in with Slack")
+#                                              │  adds X-Forwarded-Email
+#                                              ▼
+#                                           grist:8484  ◄── API (polls for changes) ── sync
+#
+# Dokploy: create a "Compose" service from this repo, paste .env.example into
+# its Environment tab (with real values) and add ONE domain:
+#   members.epflrocketteam.ch -> service "auth", port 4180.
+# Never give the "grist" or "sync" services a domain: Grist trusts the
+# X-Forwarded-Email header, so it must only be reachable through "auth".
+
+services:
+  grist:
+    image: gristlabs/grist-oss:${GRIST_VERSION:-1.7.22}
+    restart: unless-stopped
+    environment:
+      APP_HOME_URL: https://${MEMBERS_DOMAIN:?set MEMBERS_DOMAIN}
+      # one team site, the "ert" org; only the admin can create others,
+      # and nobody gets a personal site or the anonymous playground
+      GRIST_SINGLE_ORG: ert
+      GRIST_ORG_CREATION_ANYONE: "false"
+      GRIST_FORCE_LOGIN: "true"
+      # identity comes from oauth2-proxy (Slack). Every request goes through
+      # the proxy, so Grist doesn't need its own sessions for logins.
+      GRIST_FORWARD_AUTH_HEADER: X-Forwarded-Email
+      GRIST_IGNORE_SESSION: "true"
+      GRIST_FORWARD_AUTH_LOGOUT_PATH: /oauth2/sign_out
+      GRIST_ADMIN_EMAIL: ${GRIST_ADMIN_EMAIL:?set GRIST_ADMIN_EMAIL}
+      GRIST_SESSION_SECRET: ${GRIST_SESSION_SECRET:?set GRIST_SESSION_SECRET}
+      GRIST_BOOT_KEY: ${GRIST_BOOT_KEY:?set GRIST_BOOT_KEY}
+      # configured by env, so skip the first-run "Quick setup" page
+      GRIST_IN_SERVICE: "true"
+      GRIST_TELEMETRY_LEVEL: "off"
+      GRIST_HIDE_UI_ELEMENTS: helpCenter,billing,templates,createSite,multiSite,multiAccounts,tutorials,supportGrist,importFromAirtable,sendToDrive
+    volumes:
+      - grist-data:/persist
+    networks: [internal]
+
+  auth:
+    image: quay.io/oauth2-proxy/oauth2-proxy:${OAUTH2_PROXY_VERSION:-v7.15.6}
+    restart: unless-stopped
+    depends_on: [grist]
+    environment:
+      # "Sign in with Slack" is standard OpenID Connect. The Slack app is not
+      # distributed publicly, so only members of the ERT workspace can use it.
+      OAUTH2_PROXY_PROVIDER: oidc
+      OAUTH2_PROXY_PROVIDER_DISPLAY_NAME: Slack
+      OAUTH2_PROXY_OIDC_ISSUER_URL: https://slack.com
+      OAUTH2_PROXY_SCOPE: openid email profile
+      OAUTH2_PROXY_CLIENT_ID: ${SLACK_CLIENT_ID:?set SLACK_CLIENT_ID}
+      OAUTH2_PROXY_CLIENT_SECRET: ${SLACK_CLIENT_SECRET:?set SLACK_CLIENT_SECRET}
+      OAUTH2_PROXY_REDIRECT_URL: https://${MEMBERS_DOMAIN}/oauth2/callback
+      # members use all kinds of addresses; who sees what is decided in Grist
+      OAUTH2_PROXY_EMAIL_DOMAINS: "*"
+      OAUTH2_PROXY_COOKIE_SECRET: ${OAUTH2_PROXY_COOKIE_SECRET:?set OAUTH2_PROXY_COOKIE_SECRET}
+      OAUTH2_PROXY_COOKIE_SECURE: "true"
+      OAUTH2_PROXY_COOKIE_EXPIRE: 168h
+      OAUTH2_PROXY_HTTP_ADDRESS: 0.0.0.0:4180
+      OAUTH2_PROXY_REVERSE_PROXY: "true"
+      OAUTH2_PROXY_UPSTREAMS: http://grist:8484/
+      OAUTH2_PROXY_PASS_USER_HEADERS: "true"
+      OAUTH2_PROXY_SKIP_PROVIDER_BUTTON: "true"
+      OAUTH2_PROXY_WHITELIST_DOMAINS: ${MEMBERS_DOMAIN}
+    networks: [internal]
+
+  sync:
+    build: ./sync
+    restart: unless-stopped
+    depends_on: [grist]
+    environment:
+      GRIST_URL: http://grist:8484
+      GRIST_API_KEY: ${SYNC_GRIST_API_KEY:-}
+      GRIST_DOC_ID: ${REGISTRY_DOC_ID:-}
+      # nothing is changed anywhere until this is set to "false"
+      DRY_RUN: ${SYNC_DRY_RUN:-true}
+      SYNC_INTERVAL_MINUTES: ${SYNC_INTERVAL_MINUTES:-15}
+      # how often to check whether the registry changed (cheap: one small request)
+      CHANGE_POLL_SECONDS: ${SYNC_CHANGE_POLL_SECONDS:-60}
+      MAX_REMOVALS_PER_RUN: ${SYNC_MAX_REMOVALS:-5}
+      GITHUB_ORG: ${GITHUB_ORG:-EPFLRocketTeam}
+      GITHUB_TOKEN: ${GITHUB_TOKEN:-}
+    networks: [internal]
+
+networks:
+  internal:
+
+volumes:
+  grist-data:
