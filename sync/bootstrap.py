@@ -73,8 +73,9 @@ apply([
         col("First_name", "Text"),
         col("Last_name", "Text"),
         col("Email", "Text"),
-        col("Status", "Choice", choices=["Active", "Alumni", "Inactive"]),
+        col("Status", "Choice", choices=["Active", "Alumni", "Inactive", "Unknown"]),
         col("GitHub", "Text"),
+        col("Slack_id", "Text"),
         col("Google_email", "Text"),
         col("Phone", "Text"),
         col("Joined", "Text"),
@@ -201,7 +202,7 @@ for t, c, tt, tc in [("Units", "Parent", "Units", "Name"), ("Units", "Leads", "M
 apply(acts)
 LAYOUT = {
     "Members": ["First_name", "Last_name", "Email", "Status", "Units", "Phone", "GitHub", "Google_email",
-                "Joined", "Notes", "Is_lead", "Manager_emails"],
+                "Slack_id", "Joined", "Notes", "Is_lead", "Manager_emails"],
     "Memberships": ["Member", "Unit", "Role", "Year", "Active", "Manager_emails"],
     "Units": ["Name", "Type", "Parent", "Path", "Leads", "Active_members", "Slack_channel", "GitHub_team",
               "Google_group", "Manager_emails"],

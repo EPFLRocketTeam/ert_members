@@ -39,13 +39,13 @@ the person and the people above them. These rules were tested with 39 automated 
 ## Setup on Dokploy
 
 ### 1. Before you start
-- **DNS** (Jordan): `members.epflrocketteam.ch` → A record to the Dokploy server.
+- **DNS** (Jordan): `members.epfl-rocket-team.ch` → A record to the Dokploy server.
 - **GitHub**: this repo pushed to `EPFLRocketTeam/ert_members` (private is fine).
 - **Slack app** (any workspace admin, 5 minutes):
   1. <https://api.slack.com/apps> → *Create New App* → *From scratch* → name `ERT Members`,
      workspace ERT.
   2. *OAuth & Permissions* → *Redirect URLs* → add
-     `https://members.epflrocketteam.ch/oauth2/callback`.
+     `https://members.epfl-rocket-team.ch/oauth2/callback`.
   3. Same page → *User Token Scopes* → add `openid`, `email`, `profile`.
   4. *Basic Information* → copy **Client ID** and **Client Secret**.
   5. Don't enable public distribution: then only members of the ERT workspace can sign in.
@@ -56,13 +56,13 @@ the person and the people above them. These rules were tested with 39 automated 
 3. *Environment*: paste `.env.example` and fill it in. Secrets:
    `openssl rand -base64 32` (for `OAUTH2_PROXY_COOKIE_SECRET` use
    `openssl rand -base64 32 | tr -- '+/' '-_'`). `GRIST_ADMIN_EMAIL` = your Slack email.
-4. *Domains*: host `members.epflrocketteam.ch`, **service `auth`, port `4180`**, HTTPS on.
+4. *Domains*: host `members.epfl-rocket-team.ch`, **service `auth`, port `4180`**, HTTPS on.
    ⚠️ Never add a domain to `grist` or `sync`. Grist trusts the login header, so it must only
    be reachable through `auth`.
 5. *Deploy*.
 
 ### 3. First login and the registry document
-1. Open <https://members.epflrocketteam.ch> → Slack login with the admin account. You are the
+1. Open <https://members.epfl-rocket-team.ch> → Slack login with the admin account. You are the
    owner of the `ert` team site.
 2. Profile (top right) → *Profile settings* → *API* → create an API key.
 3. Dokploy → the compose service → *Docker Terminal* on the `sync` container (or SSH:
@@ -76,7 +76,19 @@ the person and the people above them. These rules were tested with 39 automated 
 5. Share the document (*Share* → *Manage users*) with the people who should use it, as
    **Editor**: the access rules decide what each of them can really do.
 
-### 4. GitHub sync (dry run first)
+### 4. Import everybody from Slack
+1. Slack app → *OAuth & Permissions* → *Bot Token Scopes*: `users:read`, `users:read.email` →
+   *Install to Workspace*. Copy the **Bot User OAuth Token** (`xoxb-…`) into `SLACK_BOT_TOKEN` → *Deploy*.
+2. In the `sync` container: `python import_slack.py` (dry run: shows who would be added).
+3. If it looks right: `python import_slack.py --apply`.
+
+Everyone is matched by email, so running it again later only adds the new people. New people
+get Status **Unknown**: Slack can't tell members from alumni. Leads then add their people to their
+team (`Memberships`) and set them **Active**; the rest become **Alumni**. Only Active people get
+access anywhere. Bots, Slackbot and deactivated accounts are skipped (`--include-deactivated`
+imports the latter as Inactive); Slack guests are imported with a note.
+
+### 5. GitHub sync (dry run first)
 1. An org owner creates a fine-grained token: resource owner **EPFLRocketTeam**, permission
    *Organization → Members: Read and write*. Put it in `GITHUB_TOKEN` → *Deploy*.
 2. In `Units`, fill `GitHub_team` with the team **slug** (as in the team's URL).
@@ -96,7 +108,7 @@ It reacts within ~1 minute of a registry change and does a full check every 15 m
 localhost, and opening them to any address would let document owners call internal
 services.)
 
-### 5. Backups
+### 6. Backups
 `grist-data` holds everything. Set up a Dokploy volume backup to S3 once a destination
 exists; until then download the document weekly (*Share* → *Download*, includes history).
 
@@ -116,7 +128,7 @@ exists; until then download the document weekly (*Share* → *Download*, include
   set `GRIST_VERSION`.
 
 ## Next steps
-1. Fill the real org tree and import people from Slack (script: Slack `users.list` → `Members`).
+1. Fill the real org tree; leads sort the imported people into teams (Active / Alumni).
 2. Share the document with active members automatically.
 3. Connectors: Google Groups (Workspace for Nonprofits, Admin SDK), Wiki.js groups,
    Slack channels (workspace invites/deactivation stay manual on Slack Free: the sync will

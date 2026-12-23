@@ -9,7 +9,7 @@
 #
 # Dokploy: create a "Compose" service from this repo, paste .env.example into
 # its Environment tab (with real values) and add ONE domain:
-#   members.epflrocketteam.ch -> service "auth", port 4180.
+#   members.epfl-rocket-team.ch -> service "auth", port 4180.
 # Never give the "grist" or "sync" services a domain: Grist trusts the
 # X-Forwarded-Email header, so it must only be reachable through "auth".
 
@@ -83,6 +83,8 @@ services:
       MAX_REMOVALS_PER_RUN: ${SYNC_MAX_REMOVALS:-5}
       GITHUB_ORG: ${GITHUB_ORG:-EPFLRocketTeam}
       GITHUB_TOKEN: ${GITHUB_TOKEN:-}
+      # "ERT Members" Slack app bot token (users:read, users:read.email): import_slack.py
+      SLACK_BOT_TOKEN: ${SLACK_BOT_TOKEN:-}
     networks: [internal]
 
 networks:
