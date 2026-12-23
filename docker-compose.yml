@@ -19,10 +19,13 @@ services:
     restart: unless-stopped
     environment:
       APP_HOME_URL: https://${MEMBERS_DOMAIN:?set MEMBERS_DOMAIN}
-      # one team site, the "ert" org; only the admin can create others,
-      # and nobody gets a personal site or the anonymous playground
+      # one team site, the "ert" org
       GRIST_SINGLE_ORG: ert
-      GRIST_ORG_CREATION_ANYONE: "false"
+      # "false" = only the admin can create team sites, no personal sites, no playground.
+      # Grist 1.7 can't do its FIRST start with "false" (it needs to create its built-in
+      # support site once), so: first deploy with the default, then set
+      # GRIST_ORG_CREATION_ANYONE=false in the environment and redeploy.
+      GRIST_ORG_CREATION_ANYONE: ${GRIST_ORG_CREATION_ANYONE:-true}
       GRIST_FORCE_LOGIN: "true"
       # identity comes from oauth2-proxy (Slack). Every request goes through
       # the proxy, so Grist doesn't need its own sessions for logins.
